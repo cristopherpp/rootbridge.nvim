@@ -324,12 +324,6 @@ When a root looks wrong, inspect `:RootBridge`, call `rb.explain()`, then use
 `:checkhealth rootbridge`. Malformed manifests are skipped safely. Unsaved
 buffers fall back to `cwd`; files without markers fall back to their directory.
 
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). RootBridge v1 deliberately excludes
-sessions, task execution, automatic `cd`, terminal/test/debugger management, LSP
-configuration, dependency installation, and project-local executable config.
-
 ## License
 
 MIT. See [LICENSE](LICENSE).
