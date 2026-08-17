@@ -1,5 +1,7 @@
 # rootbridge.nvim
 
+[![Version](https://img.shields.io/github/v/release/cristopherpp/rootbridge.nvim?display_name=tag&sort=semver)](...)
+
 RootBridge is a semantic project-context engine for Neovim. It answers “what
 project context does this buffer belong to?” without pretending every tool
 needs the same working directory.
