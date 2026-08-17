@@ -1,0 +1,6 @@
+*.log
+.nvimlog
+*.tmp
+.DS_Store
+.luarc.json
+doc/tags

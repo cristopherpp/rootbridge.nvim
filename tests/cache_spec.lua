@@ -1,0 +1,87 @@
+local h = require("tests.helpers")
+local rb = require("rootbridge")
+
+test("serves repeated path resolution from cache", function()
+  local root = h.tempdir()
+  h.directory(h.join(root, ".git"))
+  local file = h.file(h.join(root, "src", "file.lua"), "")
+  rb.invalidate()
+  local first = rb.resolve(file)
+  local second = rb.resolve(file)
+  h.eq(false, first.metadata.cached)
+  h.eq(true, second.metadata.cached)
+  local stats = require("rootbridge.cache").stats()
+  h.truthy(stats.hits >= 1)
+end)
+
+test("deterministically invalidates path entries", function()
+  local root = h.tempdir()
+  local file = h.file(h.join(root, "file.lua"), "")
+  rb.resolve(file)
+  rb.resolve(file)
+  rb.invalidate(file)
+  h.eq(false, rb.resolve(file).metadata.cached)
+end)
+
+test("does not reuse contexts after cwd changes", function()
+  local original_cwd = vim.fn.getcwd()
+  local first = h.tempdir()
+  local second = h.tempdir()
+  local buffer = vim.api.nvim_create_buf(false, true)
+  local ok, err = xpcall(function()
+    vim.cmd("cd " .. vim.fn.fnameescape(first))
+    h.eq(first, rb.context(buffer).roots.project)
+    vim.cmd("cd " .. vim.fn.fnameescape(second))
+    h.eq(second, rb.context(buffer).roots.project)
+  end, debug.traceback)
+  vim.cmd("cd " .. vim.fn.fnameescape(original_cwd))
+  vim.api.nvim_buf_delete(buffer, { force = true })
+  if not ok then
+    error(err)
+  end
+end)
+
+test("reuses ancestor marker checks for sibling files", function()
+  local root = h.tempdir()
+  h.directory(h.join(root, ".git"))
+  local directory = h.join(root, "a", "b", "c")
+  local first = h.file(h.join(directory, "first.lua"), "")
+  local second = h.file(h.join(directory, "second.lua"), "")
+  rb.invalidate()
+  rb.resolve(first)
+
+  local original_stat = vim.uv.fs_stat
+  local stat_calls = 0
+  vim.uv.fs_stat = function(...)
+    stat_calls = stat_calls + 1
+    return original_stat(...)
+  end
+  local ok, err = xpcall(function()
+    rb.resolve(second)
+  end, debug.traceback)
+  vim.uv.fs_stat = original_stat
+  if not ok then
+    error(err)
+  end
+  h.truthy(stat_calls <= 5, "expected cached marker checks, got " .. stat_calls .. " filesystem stats")
+end)
+
+test("filesystem invalidation discovers newly created markers", function()
+  local root = h.tempdir()
+  local file = h.file(h.join(root, "src", "file.py"), "")
+  h.eq(nil, rb.resolve(file).roots.package)
+  h.file(h.join(root, "pyproject.toml"), "[project]\nname = 'audit'")
+  rb.invalidate(file)
+  h.eq(root, rb.resolve(file).roots.package)
+end)
+
+test("honors disabled context and marker caching", function()
+  local root = h.tempdir()
+  h.directory(h.join(root, ".git"))
+  local file = h.file(h.join(root, "file.lua"), "")
+  rb.setup({ cache = { enabled = false } })
+  h.eq(false, rb.resolve(file).metadata.cached)
+  h.eq(false, rb.resolve(file).metadata.cached)
+  h.eq(0, require("rootbridge.cache").stats().entries)
+  rb.setup()
+end)
