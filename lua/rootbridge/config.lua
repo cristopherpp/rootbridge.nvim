@@ -4,11 +4,19 @@ local defaults = {
   project = {
     strategy = { "package", "workspace", "repository", "buffer", "cwd" },
   },
+  scopes = {
+    search = { "package", "workspace", "repository", "buffer" },
+    test = { "package", "workspace", "repository" },
+    build = { "package", "workspace", "repository" },
+    git = { "repository" },
+    terminal = { "package", "workspace", "repository", "cwd" },
+  },
   markers = {
     workspace = {},
     package = {},
   },
-  cache = { enabled = true },
+  workspace = { max_packages = 256, max_entries = 4096, max_depth = 12 },
+  cache = { enabled = true, max_entries = 4096 },
   integrations = {
     telescope = true,
     ["fzf-lua"] = true,
@@ -52,6 +60,18 @@ function M.setup(opts)
   local merged = vim.tbl_deep_extend("force", vim.deepcopy(defaults), opts or {})
   expect_table(merged.project, "project")
   expect_table(merged.markers, "markers")
+  expect_table(merged.scopes, "scopes")
+  for operation, policy in pairs(merged.scopes) do
+    if type(operation) ~= "string" or operation == "" then
+      error("rootbridge.setup: scope names must be non-empty strings", 2)
+    end
+    list_of_strings(policy, "scopes." .. operation, false)
+    for _, kind in ipairs(policy) do
+      if not valid_strategy[kind] then
+        error("rootbridge.setup: unknown scope kind " .. kind, 2)
+      end
+    end
+  end
   expect_table(merged.cache, "cache")
   expect_table(merged.integrations, "integrations")
   list_of_strings(merged.project.strategy, "project.strategy", false)
@@ -68,6 +88,27 @@ function M.setup(opts)
   for _, integration in ipairs({ "telescope", "fzf-lua", "snacks" }) do
     if type(merged.integrations[integration]) ~= "boolean" then
       error("rootbridge.setup: integrations." .. integration .. " must be boolean", 2)
+    end
+  end
+  if
+    type(merged.cache.max_entries) ~= "number"
+    or merged.cache.max_entries < 1
+    or merged.cache.max_entries % 1 ~= 0
+  then
+    error("rootbridge.setup: cache.max_entries must be a positive integer", 2)
+  end
+  for _, kind in ipairs({ "workspace", "package" }) do
+    for _, marker in ipairs(merged.markers[kind]) do
+      if marker:find("[/\\%z]") or marker == "." or marker == ".." then
+        error("rootbridge.setup: markers must be inert filenames", 2)
+      end
+    end
+  end
+  expect_table(merged.workspace, "workspace")
+  for _, name in ipairs({ "max_packages", "max_entries", "max_depth" }) do
+    local value = merged.workspace[name]
+    if type(value) ~= "number" or value < 1 or value % 1 ~= 0 then
+      error("rootbridge.setup: workspace." .. name .. " must be a positive integer", 2)
     end
   end
   values = merged

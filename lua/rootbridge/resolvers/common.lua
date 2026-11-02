@@ -31,7 +31,7 @@ local function find_cached(directory, marker)
   if parent and parent ~= directory then
     vim.list_extend(matches, find_cached(parent, marker))
   end
-  cache.set(key, matches)
+  cache.set(key, matches, directory)
   return matches
 end
 
@@ -77,15 +77,7 @@ end
 ---@param file string
 ---@return table|nil, string|nil
 function M.json(file)
-  local data, err = path.read(file, 1024 * 1024)
-  if not data then
-    return nil, err
-  end
-  local ok, decoded = pcall(vim.json.decode, data)
-  if not ok or type(decoded) ~= "table" or vim.islist(decoded) then
-    return nil, ok and "JSON value is not an object" or tostring(decoded)
-  end
-  return decoded
+  return require("rootbridge.metadata").json(file)
 end
 
 ---@param results table

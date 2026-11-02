@@ -13,6 +13,7 @@ local function inspector_lines(context)
     "",
     "Buffer",
     "  " .. display(context.path),
+    "  real: " .. display(context.metadata.real_path),
     "",
     "Roots",
   }
@@ -47,8 +48,43 @@ local function inspector_lines(context)
     end
   end
   lines[#lines + 1] = ""
+  lines[#lines + 1] = "Profile"
+  local profile = require("rootbridge.profile").for_context(context)
+  lines[#lines + 1] = "  name: " .. display(profile.name)
+  lines[#lines + 1] = "  ecosystem: " .. display(profile.ecosystem)
+  lines[#lines + 1] = "  package manager: " .. display(profile.package_manager)
+  for _, item in ipairs(profile.evidence) do
+    lines[#lines + 1] = "  " .. item.reason .. ": " .. item.file
+  end
+  for _, item in ipairs(profile.diagnostics) do
+    lines[#lines + 1] = "  " .. item.message .. ": " .. display(item.file)
+  end
+  lines[#lines + 1] = ""
+  lines[#lines + 1] = "Operation scopes"
+  local operations = vim.tbl_keys(require("rootbridge.config").get().scopes)
+  table.sort(operations)
+  for _, operation in ipairs(operations) do
+    local decision = require("rootbridge.scope").explain(context, operation)
+    lines[#lines + 1] = ("  %s: %s [%s]"):format(operation, display(decision.root), display(decision.kind))
+    lines[#lines + 1] = "    policy: " .. table.concat(decision.policy, " > ")
+    if decision.fallback_reason then
+      lines[#lines + 1] = "    " .. decision.fallback_reason
+    end
+    for _, evidence in ipairs(decision.evidence) do
+      lines[#lines + 1] = "    " .. evidence.reason
+    end
+  end
+  lines[#lines + 1] = ""
   lines[#lines + 1] = "Cache"
   lines[#lines + 1] = "  " .. (context.metadata.cached and "hit" or "miss")
+  local stats = require("rootbridge.cache").stats()
+  lines[#lines + 1] = ("  %d/%d entries; %d hits; %d misses; %d evictions"):format(
+    stats.entries,
+    stats.max_entries,
+    stats.hits,
+    stats.misses,
+    stats.evictions
+  )
   return lines
 end
 

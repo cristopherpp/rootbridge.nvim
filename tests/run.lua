@@ -24,6 +24,10 @@ for _, spec in ipairs({
   "tests.ux_spec",
   "tests.integrations_spec",
   "tests.security_spec",
+  "tests.correctness_spec",
+  "tests.scope_spec",
+  "tests.profile_spec",
+  "tests.workspace_spec",
   "tests.resolver_spec",
   "tests.lsp_spec",
 }) do

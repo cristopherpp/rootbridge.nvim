@@ -15,6 +15,9 @@ local function record_diagnostic(target, resolver_name, message)
       return
     end
   end
+  if #diagnostics >= 100 then
+    table.remove(diagnostics, 1)
+  end
   diagnostics[#diagnostics + 1] = diagnostic
 end
 
@@ -46,7 +49,11 @@ function M.register(spec)
   if type(spec.resolve) ~= "function" then
     return false, "resolver.resolve must be a function"
   end
+  if spec.allow_external ~= nil and type(spec.allow_external) ~= "boolean" then
+    return false, "resolver.allow_external must be boolean"
+  end
   local registered = {
+    allow_external = spec.allow_external == true,
     name = spec.name,
     kinds = vim.deepcopy(spec.kinds),
     resolve = spec.resolve,
@@ -63,15 +70,31 @@ function M.run(source)
   local run_diagnostics = {}
   source.diagnostics = {}
   for _, spec in ipairs(resolvers) do
-    local ok, result = pcall(spec.resolve, source)
+    local isolated = vim.deepcopy(source)
+    isolated.diagnostics = {}
+    local ok, result = pcall(spec.resolve, isolated)
+    if type(isolated.diagnostics) == "table" then
+      for _, diagnostic in ipairs(isolated.diagnostics) do
+        if
+          type(diagnostic) == "table"
+          and type(diagnostic.resolver) == "string"
+          and type(diagnostic.message) == "string"
+        then
+          source.diagnostics[#source.diagnostics + 1] = diagnostic
+        end
+      end
+    end
     if not ok then
       record_diagnostic(run_diagnostics, spec.name, tostring(result))
     elseif result ~= nil then
       if type(result) ~= "table" then
         record_diagnostic(run_diagnostics, spec.name, "resolver returned a non-table value")
+      elseif not result.kind and not vim.islist(result) then
+        record_diagnostic(run_diagnostics, spec.name, "resolver returned a non-list result")
       else
         local results = result.kind and { result } or result
-        for _, candidate in ipairs(results) do
+        for _, result_candidate in ipairs(results) do
+          local candidate = vim.deepcopy(result_candidate)
           local valid_candidate = false
           if
             type(candidate) == "table"
@@ -80,6 +103,8 @@ function M.run(source)
           then
             candidate.root = path.normalize(candidate.root)
             valid_candidate = candidate.root ~= nil
+              and path.is_dir(candidate.root)
+              and (spec.allow_external or path.is_ancestor(source.directory, candidate.root))
           end
           if valid_candidate then
             candidate.resolver = spec.name
@@ -88,7 +113,11 @@ function M.run(source)
               or ((candidate.marker and "found " .. candidate.marker) or "resolver match")
             candidates[#candidates + 1] = candidate
           else
-            record_diagnostic(run_diagnostics, spec.name, "resolver returned an invalid candidate")
+            record_diagnostic(
+              run_diagnostics,
+              spec.name,
+              "resolver returned an invalid candidate (expected an existing ancestor directory; external roots require allow_external = true)"
+            )
           end
         end
       end

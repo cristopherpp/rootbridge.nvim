@@ -45,3 +45,13 @@ test("opens the inspector in a constrained UI", function()
   end
   h.truthy(ok, tostring(err))
 end)
+
+test("inspector explains profile, operation scopes and cache bounds", function()
+  local root = h.tempdir()
+  h.file(h.join(root, "package.json"), '{"name":"web"}')
+  local lines = require("rootbridge.commands")._inspector_lines(require("rootbridge").resolve(root))
+  local text = table.concat(lines, "\n")
+  for _, expected in ipairs({ "ecosystem: javascript", "name: web", "Operation scopes", "policy:", "evictions" }) do
+    h.truthy(text:find(expected, 1, true), expected)
+  end
+end)

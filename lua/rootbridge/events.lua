@@ -69,13 +69,46 @@ function M.setup()
       refresh(args.buf)
     end,
   })
+  vim.api.nvim_create_autocmd("BufEnter", {
+    group = group,
+    callback = function(args)
+      if signatures[args.buf] then
+        pcall(require("rootbridge").context, args.buf)
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd({ "BufFilePre", "BufFilePost" }, {
+    group = group,
+    callback = function(args)
+      local name = vim.api.nvim_buf_get_name(args.buf)
+      if require("rootbridge.manifests").relevant(name) then
+        require("rootbridge.cache").invalidate_path(require("rootbridge.path").directory(name))
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("BufWritePost", {
+    group = group,
+    callback = function(args)
+      local name = vim.api.nvim_buf_get_name(args.buf)
+      if require("rootbridge.manifests").relevant(name) then
+        local path = require("rootbridge.path")
+        local directory = path.directory(name)
+        require("rootbridge.cache").invalidate_path(directory)
+        for bufnr in pairs(signatures) do
+          if vim.api.nvim_buf_is_valid(bufnr) and path.is_ancestor(vim.api.nvim_buf_get_name(bufnr), directory) then
+            refresh(bufnr)
+          end
+        end
+      end
+    end,
+  })
   vim.api.nvim_create_autocmd("DirChanged", {
     group = group,
     callback = function()
       refresh(vim.api.nvim_get_current_buf())
     end,
   })
-  vim.api.nvim_create_autocmd("BufDelete", {
+  vim.api.nvim_create_autocmd({ "BufDelete", "BufWipeout" }, {
     group = group,
     callback = function(args)
       signatures[args.buf] = nil

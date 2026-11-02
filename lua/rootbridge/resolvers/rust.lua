@@ -1,10 +1,4 @@
 local common = require("rootbridge.resolvers.common")
-local path = require("rootbridge.path")
-
-local function has_section(contents, section)
-  local padded = "\n" .. contents .. "\n"
-  return padded:match("[\r\n][ \t]*%[" .. section .. "%][ \t]*[\r\n]") ~= nil
-end
 
 return {
   name = "rust",
@@ -12,9 +6,9 @@ return {
   resolve = function(source)
     local results = {}
     for directory, manifest in common.find(source, "Cargo.toml") do
-      local contents = path.read(manifest, 1024 * 1024)
+      local contents = require("rootbridge.metadata").toml(manifest)
       if contents then
-        if has_section(contents, "workspace") then
+        if contents.workspace then
           results[#results + 1] = {
             kind = "workspace",
             root = directory,
@@ -22,7 +16,7 @@ return {
             reason = "Cargo.toml contains [workspace]",
           }
         end
-        if has_section(contents, "package") then
+        if contents.package then
           results[#results + 1] = {
             kind = "package",
             root = directory,

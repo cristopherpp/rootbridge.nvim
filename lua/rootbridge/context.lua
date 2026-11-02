@@ -44,7 +44,7 @@ local M = {}
 ---@field evidence RootBridgeEvidence[]
 
 local function source_for_buffer(bufnr)
-  if not vim.api.nvim_buf_is_valid(bufnr) then
+  if type(bufnr) ~= "number" or bufnr % 1 ~= 0 or not vim.api.nvim_buf_is_valid(bufnr) then
     error("rootbridge.context: invalid buffer " .. tostring(bufnr), 3)
   end
   local name = vim.api.nvim_buf_get_name(bufnr)
@@ -67,26 +67,6 @@ local function nearest(candidates, kind)
   return selected
 end
 
-local function lsp_project_root(directory, roots)
-  local choices = {}
-  for _, item in ipairs(roots) do
-    choices[#choices + 1] = item.root
-    vim.list_extend(choices, item.workspace_folders or {})
-  end
-  table.sort(choices, function(a, b)
-    if #a == #b then
-      return a < b
-    end
-    return #a > #b
-  end)
-  for _, root in ipairs(choices) do
-    if not directory or path.is_ancestor(directory, root) then
-      return root
-    end
-  end
-  return choices[1]
-end
-
 local function project_root(roots, directory, cwd)
   for _, strategy in ipairs(config.get().project.strategy) do
     local value
@@ -95,7 +75,7 @@ local function project_root(roots, directory, cwd)
     elseif strategy == "cwd" then
       value = cwd
     elseif strategy == "lsp" then
-      value = lsp_project_root(directory, roots.lsp)
+      value = lsp.select(directory, roots.lsp)
     else
       value = roots[strategy]
     end
@@ -179,6 +159,7 @@ local function build(source)
       cached = false,
       cache_key = key,
       project_strategy = strategy,
+      cwd = cwd,
       logical_path = source.path,
       real_path = source.path and path.realpath(source.path) or nil,
       diagnostics = diagnostics,
@@ -186,7 +167,7 @@ local function build(source)
     evidence = evidence,
   }
   if config.get().cache.enabled then
-    cache.set(key, value)
+    cache.set(key, value, source.directory)
   end
   observe(value)
   return value

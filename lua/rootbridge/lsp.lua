@@ -19,7 +19,7 @@ function M.roots(bufnr)
     return {}
   end
   local ok, clients = pcall(vim.lsp.get_clients, { bufnr = bufnr })
-  if not ok then
+  if not ok or type(clients) ~= "table" then
     return {}
   end
   local roots = {}
@@ -61,6 +61,26 @@ function M.signature(roots)
     values[#values + 1] = { item.client_id, item.client_name, item.root, item.workspace_folders or {} }
   end
   return vim.json.encode(values)
+end
+
+function M.select(directory, roots)
+  local choices = {}
+  for _, item in ipairs(roots) do
+    choices[#choices + 1] = item.root
+    vim.list_extend(choices, item.workspace_folders or {})
+  end
+  table.sort(choices, function(a, b)
+    if #a == #b then
+      return a < b
+    end
+    return #a > #b
+  end)
+  for _, root in ipairs(choices) do
+    if not directory or path.is_ancestor(directory, root) then
+      return root
+    end
+  end
+  return nil
 end
 
 return M

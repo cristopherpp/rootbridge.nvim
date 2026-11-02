@@ -13,7 +13,7 @@ end
 ---@param path string|nil
 ---@return string|nil
 function M.normalize(path)
-  if type(path) ~= "string" or path == "" or path:find("\0", 1, true) then
+  if type(path) ~= "string" or path == "" or M.is_uri(path) or path:find("\0", 1, true) then
     return nil
   end
   local ok, value = pcall(function()
@@ -102,12 +102,11 @@ function M.is_ancestor(child, parent)
   if not child or not parent then
     return false
   end
-  for ancestor in M.ancestors(child) do
-    if M.equal(ancestor, parent) then
-      return true
-    end
+  if is_windows then
+    child, parent = child:lower(), parent:lower()
   end
-  return false
+  local prefix = parent:sub(-1) == "/" and parent or parent .. "/"
+  return child == parent or child:sub(1, #prefix) == prefix
 end
 
 ---@param path string
@@ -133,7 +132,7 @@ end
 ---@param uri string|nil
 ---@return string|nil
 function M.from_uri(uri)
-  if type(uri) ~= "string" or uri == "" then
+  if type(uri) ~= "string" or not uri:match("^file://") then
     return nil
   end
   local ok, filename = pcall(vim.uri_to_fname, uri)

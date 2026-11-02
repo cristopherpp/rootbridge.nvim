@@ -2,6 +2,8 @@ local h = require("tests.helpers")
 local rb = require("rootbridge")
 
 test("validates public API arguments consistently", function()
+  h.eq(false, pcall(rb.invalidate, 1.5))
+  h.eq(false, pcall(rb.invalidate, -1))
   local context_ok, context_err = pcall(rb.context, "current")
   h.eq(false, context_ok)
   h.truthy(tostring(context_err):match("buffer number"))

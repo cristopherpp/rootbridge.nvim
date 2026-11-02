@@ -24,6 +24,19 @@ function M.check()
   local stats = require("rootbridge.cache").stats()
   health.info(("Cache: %d entries, %d hits, %d misses"):format(stats.entries, stats.hits, stats.misses))
 
+  health.info(("Cache limit: %d; evictions: %d"):format(stats.max_entries, stats.evictions))
+  health.info("Scope policies: " .. table.concat(vim.tbl_keys(cfg.scopes), ", "))
+  health.info(
+    ("Workspace discovery limits: %d packages, %d entries, depth %d"):format(
+      cfg.workspace.max_packages,
+      cfg.workspace.max_entries,
+      cfg.workspace.max_depth
+    )
+  )
+  for _, diagnostic in ipairs(require("rootbridge").context().metadata.diagnostics) do
+    health.warn(("Resolver %s: %s"):format(diagnostic.resolver, diagnostic.message))
+  end
+
   local integration_paths = {
     telescope = "lua/telescope/init.lua",
     ["fzf-lua"] = "lua/fzf-lua/init.lua",

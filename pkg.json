@@ -2,7 +2,7 @@
   "name": "rootbridge.nvim",
   "description": "Semantic project-context engine for Neovim",
   "version": "0.1.0",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "engines": {
     "nvim": ">=0.11.0"
   }
