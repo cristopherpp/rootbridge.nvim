@@ -5,8 +5,10 @@ local created = {}
 function M.tempdir()
   local directory = vim.fn.tempname()
   vim.fn.mkdir(directory, "p")
+  -- macOS may return /var here while buffer/cwd APIs expose /private/var.
+  directory = vim.fs.normalize(vim.uv.fs_realpath(directory) or directory)
   created[#created + 1] = directory
-  return vim.fs.normalize(directory)
+  return directory
 end
 
 function M.join(...)

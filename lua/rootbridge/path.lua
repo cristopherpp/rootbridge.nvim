@@ -10,6 +10,26 @@ local function absolute(path)
   return vim.fn.fnamemodify(path, ":p")
 end
 
+local function lexical_equal(left, right)
+  if is_windows then
+    return left:lower() == right:lower()
+  end
+  return left == right
+end
+
+local function lexical_is_ancestor(child, parent)
+  if is_windows then
+    child, parent = child:lower(), parent:lower()
+  end
+  local prefix = parent:sub(-1) == "/" and parent or parent .. "/"
+  return child == parent or child:sub(1, #prefix) == prefix
+end
+
+local function normalized_realpath(value)
+  local real = uv.fs_realpath(value)
+  return real and vim.fs.normalize(real) or nil
+end
+
 ---@param path string|nil
 ---@return string|nil
 function M.normalize(path)
@@ -36,10 +56,11 @@ function M.equal(left, right)
   if not left or not right then
     return false
   end
-  if is_windows then
-    return left:lower() == right:lower()
+  if lexical_equal(left, right) then
+    return true
   end
-  return left == right
+  local real_left, real_right = normalized_realpath(left), normalized_realpath(right)
+  return real_left ~= nil and real_right ~= nil and lexical_equal(real_left, real_right)
 end
 
 ---@param ... string
@@ -102,11 +123,11 @@ function M.is_ancestor(child, parent)
   if not child or not parent then
     return false
   end
-  if is_windows then
-    child, parent = child:lower(), parent:lower()
+  if lexical_is_ancestor(child, parent) then
+    return true
   end
-  local prefix = parent:sub(-1) == "/" and parent or parent .. "/"
-  return child == parent or child:sub(1, #prefix) == prefix
+  local real_child, real_parent = normalized_realpath(child), normalized_realpath(parent)
+  return real_child ~= nil and real_parent ~= nil and lexical_is_ancestor(real_child, real_parent)
 end
 
 ---@param path string
@@ -143,7 +164,7 @@ end
 ---@return string|nil
 function M.realpath(path)
   local normalized = M.normalize(path)
-  return normalized and uv.fs_realpath(normalized) or nil
+  return normalized and normalized_realpath(normalized) or nil
 end
 
 return M

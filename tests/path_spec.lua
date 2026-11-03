@@ -36,3 +36,18 @@ test("uses platform-appropriate path equality", function()
     h.truthy(path.equal(root:lower(), root:upper()))
   end
 end)
+
+test("recognizes filesystem aliases without rewriting logical paths", function()
+  if vim.fn.has("win32") == 1 then
+    return
+  end
+  local root = h.tempdir()
+  local real = h.directory(h.join(root, "real", "child"))
+  local alias = h.join(root, "alias")
+  assert(vim.uv.fs_symlink(h.join(root, "real"), alias, { dir = true }))
+
+  h.truthy(path.equal(h.join(alias, "child"), real))
+  h.truthy(path.is_ancestor(real, alias))
+  h.truthy(path.is_ancestor(h.join(alias, "child"), h.join(root, "real")))
+  h.eq(h.join(alias, "child"), path.normalize(h.join(alias, "child")))
+end)
